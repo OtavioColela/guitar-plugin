@@ -1,0 +1,8 @@
+build/
+cmake-build*/
+test-output/
+.vscode/
+.idea/
+.DS_Store
+*.wav
+!Tests/data/*.wav

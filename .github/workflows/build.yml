@@ -1,0 +1,89 @@
+name: Build e testes
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            os: macos-14
+            cmake_args: -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+            pluginval_zip: pluginval_macOS.zip
+            pluginval_bin: pluginval/Contents/MacOS/pluginval
+          - name: Windows
+            os: windows-2022
+            cmake_args: ""
+            pluginval_zip: pluginval_Windows.zip
+            pluginval_bin: pluginval.exe
+          - name: Linux
+            os: ubuntu-24.04
+            cmake_args: ""
+            pluginval_zip: pluginval_Linux.zip
+            pluginval_bin: pluginval
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Dependências (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libjack-jackd2-dev ladspa-sdk libfreetype-dev \
+            libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev \
+            libxinerama-dev libxrandr-dev libxrender-dev libglu1-mesa-dev mesa-common-dev xvfb
+
+      - name: Configurar
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release ${{ matrix.cmake_args }}
+
+      - name: Compilar
+        run: cmake --build build --config Release --parallel 4
+
+      - name: Testes da engine
+        run: |
+          EXE=build/EngineTests_artefacts/Release/EngineTests
+          [ -f "$EXE.exe" ] && EXE="$EXE.exe"
+          "$EXE"
+
+      - name: pluginval (VST3)
+        run: |
+          curl -sSL -o pv.zip "https://github.com/Tracktion/pluginval/releases/latest/download/${{ matrix.pluginval_zip }}"
+          if [ "$RUNNER_OS" = "macOS" ]; then unzip -q pv.zip && mv pluginval.app pluginval; else unzip -q pv.zip; fi
+          chmod +x "${{ matrix.pluginval_bin }}" || true
+          VST3="build/GuitarPlugin_artefacts/Release/VST3/Guitar Plugin.vst3"
+          ARGS=(--strictness-level 5 --validate-in-process --timeout-ms 300000 "$VST3")
+          if [ "$RUNNER_OS" = "Linux" ]; then xvfb-run -a "./${{ matrix.pluginval_bin }}" "${ARGS[@]}"; else "./${{ matrix.pluginval_bin }}" "${ARGS[@]}"; fi
+
+      - name: auval (Audio Unit)
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R "build/GuitarPlugin_artefacts/Release/AU/Guitar Plugin.component" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          auval -v aufx Gtr1 Gpdv
+
+      - name: Empacotar
+        run: |
+          mkdir -p dist
+          cp -R build/GuitarPlugin_artefacts/Release/VST3/*.vst3 dist/
+          [ -d build/GuitarPlugin_artefacts/Release/AU ] && cp -R build/GuitarPlugin_artefacts/Release/AU/*.component dist/ || true
+          [ -d build/GuitarPlugin_artefacts/Release/Standalone ] && cp -R build/GuitarPlugin_artefacts/Release/Standalone/* dist/ || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GuitarPlugin-${{ matrix.name }}
+          path: dist
