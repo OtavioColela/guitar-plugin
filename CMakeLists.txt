@@ -66,7 +66,7 @@ target_compile_definitions(Render PRIVATE ${COMMON_DEFS} GUITAR_HEADLESS=1)
 target_link_libraries(Render PRIVATE juce::juce_audio_processors juce::juce_audio_formats juce::juce_dsp juce::juce_recommended_config_flags)
 
 # ---------- Snapshot da interface (PNG) ----------
-juce_add_gui_app(Snapshot PRODUCT_NAME "Snapshot")
+juce_add_console_app(Snapshot PRODUCT_NAME "Snapshot")
 target_sources(Snapshot PRIVATE Tests/Snapshot.cpp ${ENGINE_SOURCES})
 target_compile_definitions(Snapshot PRIVATE ${COMMON_DEFS} GUITAR_NO_ENTRY=1)
 target_link_libraries(Snapshot PRIVATE juce::juce_audio_utils juce::juce_dsp juce::juce_recommended_config_flags)
