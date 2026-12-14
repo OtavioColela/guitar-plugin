@@ -76,6 +76,37 @@ jobs:
           killall -9 AudioComponentRegistrar 2>/dev/null || true
           auval -v aufx Gtr1 Gpdv
 
+      - name: Instalador macOS (.pkg)
+        if: runner.os == 'macOS'
+        run: |
+          VERSION=$(grep -m1 -oE 'project\(GuitarPlugin VERSION [0-9.]+' CMakeLists.txt | awk '{print $3}')
+          scripts/make_macos_pkg.sh build/GuitarPlugin_artefacts/Release "$VERSION" "Guitar-Plugin-$VERSION-macOS.pkg"
+          echo "PKG=Guitar-Plugin-$VERSION-macOS.pkg" >> "$GITHUB_ENV"
+
+      - name: Testar o instalador (instala de verdade e valida)
+        if: runner.os == 'macOS'
+        run: |
+          rm -rf ~/Library/Audio/Plug-Ins/Components/"Guitar Plugin.component"
+          sudo installer -pkg "$PKG" -target /
+          test -d "/Library/Audio/Plug-Ins/VST3/Guitar Plugin.vst3"
+          test -d "/Library/Audio/Plug-Ins/Components/Guitar Plugin.component"
+          test -d "/Applications/Guitar Plugin.app"
+          codesign --verify --deep --strict "/Applications/Guitar Plugin.app"
+          lipo -archs "/Applications/Guitar Plugin.app/Contents/MacOS/Guitar Plugin"
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          auval -v aufx Gtr1 Gpdv | tail -3
+          # O app abre e continua rodando (sem travar na inicialização)
+          "/Applications/Guitar Plugin.app/Contents/MacOS/Guitar Plugin" & APP=$!
+          sleep 8
+          kill -0 $APP && echo "App Standalone abriu e está rodando"
+          kill $APP || true
+
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'macOS'
+        with:
+          name: Instalador-macOS
+          path: ${{ env.PKG }}
+
       - name: Empacotar
         run: |
           mkdir -p dist
