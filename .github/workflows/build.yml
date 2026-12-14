@@ -62,7 +62,7 @@ jobs:
       - name: pluginval (VST3)
         run: |
           curl -sSL -o pv.zip "https://github.com/Tracktion/pluginval/releases/latest/download/${{ matrix.pluginval_zip }}"
-          if [ "$RUNNER_OS" = "macOS" ]; then unzip -q pv.zip && mv pluginval.app pluginval; else unzip -q pv.zip; fi
+          if [ "$RUNNER_OS" = "macOS" ]; then unzip -q pv.zip && mv pluginval.app pluginval; elif [ "$RUNNER_OS" = "Windows" ]; then tar -xf pv.zip; else unzip -q pv.zip; fi
           chmod +x "${{ matrix.pluginval_bin }}" || true
           VST3="build/GuitarPlugin_artefacts/Release/VST3/Guitar Plugin.vst3"
           ARGS=(--strictness-level 5 --validate-in-process --timeout-ms 300000 "$VST3")

@@ -23,9 +23,12 @@ component() {   # <bundle> <destino> <sufixo do id> [pasta de scripts]
     # Trocar "-" pelo certificado "Developer ID Application" quando houver conta Apple Developer.
     codesign --force --deep --sign "${CODESIGN_ID:--}" "$root/$(basename "$src")"
     pkgbuild --analyze --root "$root" "$WORK/$suffix.plist" >/dev/null
-    /usr/libexec/PlistBuddy -c "Set :0:BundleIsRelocatable false" "$WORK/$suffix.plist"
-    local args=(--root "$root" --component-plist "$WORK/$suffix.plist" --install-location "$dest"
-                --identifier "$ID.$suffix" --version "$VERSION")
+    local args=(--root "$root" --install-location "$dest" --identifier "$ID.$suffix" --version "$VERSION")
+    # Nem todo bundle é reconhecido pelo analisador (ex.: .vst3); só ajusta quando aparece.
+    if /usr/libexec/PlistBuddy -c "Print :0:BundleIsRelocatable" "$WORK/$suffix.plist" >/dev/null 2>&1; then
+        /usr/libexec/PlistBuddy -c "Set :0:BundleIsRelocatable false" "$WORK/$suffix.plist"
+        args+=(--component-plist "$WORK/$suffix.plist")
+    fi
     [ -n "$scripts" ] && args+=(--scripts "$scripts")
     pkgbuild "${args[@]}" "$WORK/pkgs/GuitarPlugin-$suffix.pkg"
 }
