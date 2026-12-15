@@ -120,28 +120,37 @@ jobs:
           name: GuitarPlugin-${{ matrix.name }}
           path: dist
 
-  # Ao criar uma tag vX.Y.Z, publica uma Release com os instaladores (link direto, fácil no celular).
+  # A cada atualização na main (ou tag vX.Y.Z), publica/atualiza a Release da versão do projeto
+  # com os instaladores: link direto de download, fácil de usar no celular.
   release:
     name: Publicar Release
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: art
       - name: Montar arquivos
         run: |
+          VERSION=$(grep -m1 -oE 'project\(GuitarPlugin VERSION [0-9.]+' CMakeLists.txt | awk '{print $3}')
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           mkdir -p out
           cp art/Instalador-macOS/*.pkg out/
-          (cd art/GuitarPlugin-Windows && zip -qr "../../out/Guitar-Plugin-${GITHUB_REF_NAME#v}-Windows.zip" .)
+          (cd art/GuitarPlugin-Windows && zip -qr "../../out/Guitar-Plugin-$VERSION-Windows.zip" .)
           ls -la out
-      - name: Criar Release
+      - name: Criar ou atualizar a Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" \
-            --title "Guitar Plugin ${GITHUB_REF_NAME#v}" \
-            --notes "Mac: baixe o .pkg e abra. Como ainda não é assinado pela Apple, na primeira vez vá em Ajustes do Sistema > Privacidade e Segurança > Abrir Mesmo Assim. Windows: descompacte o .zip e copie o Guitar Plugin.vst3 para C:\\Program Files\\Common Files\\VST3."
+          TAG="v$VERSION"
+          NOTES="Build ${GITHUB_SHA::7}. Mac: baixe o .pkg e abra. Como ainda não é assinado pela Apple, na primeira vez vá em Ajustes do Sistema > Privacidade e Segurança > Abrir Mesmo Assim. Windows: descompacte o .zip e copie o Guitar Plugin.vst3 para C:/Program Files/Common Files/VST3."
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/* --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --notes "$NOTES" --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" out/* --target "$GITHUB_SHA" --title "Guitar Plugin $VERSION" --notes "$NOTES" --latest --repo "$GITHUB_REPOSITORY"
+          fi
