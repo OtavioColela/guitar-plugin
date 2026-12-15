@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(GuitarPlugin VERSION 0.2.0)
+project(GuitarPlugin VERSION 0.3.0)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -26,7 +26,21 @@ endif()
 set(ENGINE_SOURCES
     Source/PluginProcessor.cpp
     Source/Engine/Engine.cpp
-    Source/Engine/Params.cpp)
+    Source/Engine/Params.cpp
+    Source/Presets/PresetManager.cpp)
+
+# Interface gráfica
+set(UI_SOURCES
+    Source/UI/Theme.cpp
+    Source/UI/PluginEditor.cpp)
+
+# Fontes tipográficas embutidas (Inter e Barlow Condensed, licença OFL)
+juce_add_binary_data(GuitarPluginData SOURCES
+    Resources/Fonts/Inter-Regular.ttf
+    Resources/Fonts/Inter-SemiBold.ttf
+    Resources/Fonts/Inter-Bold.ttf
+    Resources/Fonts/BarlowCondensed-SemiBold.ttf
+    Resources/Fonts/BarlowCondensed-Bold.ttf)
 
 set(COMMON_DEFS JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0
                 JUCE_DISPLAY_SPLASH_SCREEN=0)
@@ -47,10 +61,10 @@ juce_add_plugin(GuitarPlugin
     AU_MAIN_TYPE kAudioUnitType_Effect
     COPY_PLUGIN_AFTER_BUILD FALSE)
 
-target_sources(GuitarPlugin PRIVATE ${ENGINE_SOURCES})
+target_sources(GuitarPlugin PRIVATE ${ENGINE_SOURCES} ${UI_SOURCES})
 target_compile_definitions(GuitarPlugin PUBLIC ${COMMON_DEFS})
 target_link_libraries(GuitarPlugin
-    PRIVATE juce::juce_audio_utils juce::juce_dsp
+    PRIVATE juce::juce_audio_utils juce::juce_dsp GuitarPluginData
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 
 # ---------- Testes automáticos ----------
@@ -73,6 +87,6 @@ target_link_libraries(Demos PRIVATE juce::juce_audio_processors juce::juce_audio
 
 # ---------- Snapshot da interface (PNG) ----------
 juce_add_console_app(Snapshot PRODUCT_NAME "Snapshot")
-target_sources(Snapshot PRIVATE Tests/Snapshot.cpp ${ENGINE_SOURCES})
+target_sources(Snapshot PRIVATE Tests/Snapshot.cpp ${ENGINE_SOURCES} ${UI_SOURCES})
 target_compile_definitions(Snapshot PRIVATE ${COMMON_DEFS} GUITAR_NO_ENTRY=1)
-target_link_libraries(Snapshot PRIVATE juce::juce_audio_utils juce::juce_dsp juce::juce_recommended_config_flags)
+target_link_libraries(Snapshot PRIVATE juce::juce_audio_utils juce::juce_dsp GuitarPluginData juce::juce_recommended_config_flags)

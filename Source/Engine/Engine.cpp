@@ -141,6 +141,8 @@ void Engine::processChunk (float* const* io, int numIn, int numOut, int n)
         juce::FloatVectorOperations::copy (io[1], R, n);
     }
 
-    const float peak = juce::jmax (stereo.getMagnitude (0, 0, n), stereo.getMagnitude (1, 0, n));
-    if (peak > outputPeak.load()) outputPeak.store (peak);
+    const float pl = stereo.getMagnitude (0, 0, n), pr = stereo.getMagnitude (1, 0, n);
+    if (juce::jmax (pl, pr) > outputPeak.load()) outputPeak.store (juce::jmax (pl, pr));
+    if (pl > outputPeakL.load()) outputPeakL.store (pl);
+    if (pr > outputPeakR.load()) outputPeakR.store (pr);
 }

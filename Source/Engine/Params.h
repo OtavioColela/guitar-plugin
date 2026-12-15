@@ -110,6 +110,7 @@ namespace ParamIDs
 
     // 10. Output
     inline constexpr const char* outGain = "out_gain";
+    inline constexpr const char* globalBypass = "global_bypass";   // bypass do plugin inteiro (ligado ao botão da DAW)
     inline constexpr const char* outLimiter = "out_limiter";
     inline constexpr const char* outCeiling = "out_ceiling";
 }

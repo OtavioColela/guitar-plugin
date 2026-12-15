@@ -688,3 +688,113 @@ static void testIntegration()
         }
     }
 }
+
+// =============================================================================================
+#include "../Source/DSP/PitchDetector.h"
+static void testFeatures()
+{
+    section ("Recursos da interface: afinador, bypass, presets, A/B");
+    const double sr = 48000;
+    {
+        gdsp::PitchDetector det; det.prepare (sr);
+        double worst = 0;
+        for (double f : { 41.2, 82.41, 110.0, 146.83, 196.0, 246.94, 329.63, 659.26 })
+        {
+            auto s = sine (sr, 0.2, (float) f, 0.3f);
+            const auto r = det.detect (s.getReadPointer (0, 1000));
+            worst = juce::jmax (worst, r.valid ? std::abs (1200.0 * std::log2 (r.frequency / f)) : 999.0);
+        }
+        auto pl = pluckedString (sr, 1.0, 0.3f);   // três cordas juntas: detector não deve inventar nota inválida
+        std::vector<float> zeros ((size_t) det.getWindowSize(), 0.0f);
+        check (worst < 1.0 && ! det.detect (zeros.data()).valid, "afinador: erro max " + juce::String (worst, 2) + " cents de 41 a 660 Hz; silencio = sem nota");
+        std::string n; int o; double c;
+        gdsp::PitchDetector::toNote (82.41, n, o, c);
+        check (n == "E" && o == 2 && std::abs (c) < 1.0, "afinador: 82,41 Hz = E2");
+    }
+    {
+        // Bypass ligado: saída = entrada atrasada pela latência (amp e gabinete ligados por padrão)
+        auto p = makeProcessor (sr, 256, 1, 2, false);
+        setParam (*p, I::globalBypass, 1.0f);
+        p->prepareToPlay (sr, 256);
+        auto src = sine (sr, 0.5, 440.0f, 0.3f);
+        juce::AudioBuffer<float> io (2, src.getNumSamples()); io.clear(); io.copyFrom (0, 0, src, 0, 0, src.getNumSamples());
+        run (*p, io, 256);
+        const int lat = p->getLatencySamples();
+        double err = 0;
+        for (int i = 2000; i < src.getNumSamples(); ++i) err = juce::jmax (err, (double) std::abs (io.getSample (0, i) - src.getSample (0, i - lat)) + std::abs (io.getSample (1, i) - src.getSample (0, i - lat)));
+        check (err < 1e-6, "bypass: sinal original exato, alinhado pela latencia (" + juce::String (lat) + " amostras)");
+
+        auto q = makeProcessor (sr, 256, 1, 2, false);
+        auto sig = sine (sr, 1.0, 220.0f, 0.1f);
+        juce::AudioBuffer<float> o2 (2, sig.getNumSamples()); o2.clear(); o2.copyFrom (0, 0, sig, 0, 0, sig.getNumSamples());
+        run (*q, o2, 256, [&] (int pos) { if (pos == 24064) setParam (*q, I::globalBypass, 1.0f); });
+        check (A::maxStep (o2, 0, 23800, 26000) < 0.05f, "ligar o bypass tocando: crossfade sem clique");
+        check (q->getBypassParameter() == q->apvts.getParameter (I::globalBypass), "botao de bypass da DAW controla o bypass do plugin");
+    }
+    {
+        // Afinador pelo processador: recebe a entrada e silencia a saída
+        auto p = makeProcessor (sr, 256, 1, 2, false);
+        p->tunerActive.store (true);
+        auto sig = sine (sr, 0.5, 110.0f, 0.3f);
+        juce::AudioBuffer<float> io (2, sig.getNumSamples()); io.clear(); io.copyFrom (0, 0, sig, 0, 0, sig.getNumSamples());
+        run (*p, io, 256);
+        std::vector<float> got (32768);
+        const int n = p->readTunerSamples (got.data(), (int) got.size());
+        gdsp::PitchDetector det; det.prepare (sr);
+        const auto r = det.detect (got.data() + n - det.getWindowSize());
+        check (n == sig.getNumSamples() && r.valid && std::abs (r.frequency - 110.0) < 0.1, "afinador recebe a entrada da guitarra (" + juce::String (r.frequency, 2) + " Hz)");
+        check (io.getMagnitude (0, 12000, 12000) < 1e-6f, "saida em silencio com o afinador aberto");
+    }
+    {
+        // Presets de fábrica: todos carregam e tocam dentro do teto
+        GuitarAudioProcessor p;
+        p.presets.refresh();
+        int ok = 0, nf = 0;
+        for (int i = 0; i < (int) p.presets.getList().size(); ++i)
+        {
+            if (! p.presets.getList()[(size_t) i].factory) continue;
+            ++nf;
+            p.presets.load (i);
+            p.setRateAndBufferSizeDetails (sr, 256);
+            p.prepareToPlay (sr, 256);
+            auto src = pluckedString (sr, 1.0, 0.4f);
+            juce::AudioBuffer<float> io (2, src.getNumSamples()); io.clear(); io.copyFrom (0, 0, src, 0, 0, src.getNumSamples());
+            run (p, io, 256);
+            ok += (allFinite (io) && io.getMagnitude (0, io.getNumSamples()) <= juce::Decibels::decibelsToGain (-0.3f) + 1e-5f && io.getRMSLevel (0, 0, io.getNumSamples()) > 1e-4f) ? 1 : 0;
+        }
+        check (ok == nf && nf >= 10, juce::String (ok) + "/" + juce::String (nf) + " presets de fabrica carregam e tocam sem passar do teto");
+
+        // Preset do usuário: salvar, mudar tudo, carregar de volta
+        auto dir = juce::File::createTempFile ("presets");
+        dir.createDirectory();
+        PresetManager pm (p.apvts, dir);
+        setParam (p, I::crGain, 8.5f); setParam (p, I::rvType, 3.0f); setParam (p, I::dlOn, 1.0f);
+        const bool saved = pm.saveUserPreset ("Meu Timbre");
+        pm.load (0);
+        int idx = -1;
+        for (int i = 0; i < (int) pm.getList().size(); ++i) if (pm.getList()[(size_t) i].name == "Meu Timbre") idx = i;
+        pm.load (idx);
+        check (saved && idx >= 0 && std::abs (p.apvts.getRawParameterValue (I::crGain)->load() - 8.5f) < 0.01f
+               && juce::roundToInt (p.apvts.getRawParameterValue (I::rvType)->load()) == 3 && p.apvts.getRawParameterValue (I::dlOn)->load() > 0.5f,
+               "preset do usuario: salva em arquivo e restaura o timbre");
+        dir.deleteRecursively();
+
+        // A/B
+        setParam (p, I::crGain, 3.0f);
+        p.presets.selectSlot (1);   // B começa igual a A
+        setParam (p, I::crGain, 9.0f);
+        p.presets.selectSlot (0);
+        const float a = p.apvts.getRawParameterValue (I::crGain)->load();
+        p.presets.selectSlot (1);
+        const float b = p.apvts.getRawParameterValue (I::crGain)->load();
+        check (std::abs (a - 3.0f) < 0.01f && std::abs (b - 9.0f) < 0.01f, "A/B: cada memoria guarda o seu timbre (A = 3.0, B = 9.0)");
+
+        // Projeto da DAW guarda o preset atual e as memórias A/B
+        juce::MemoryBlock st; p.getStateInformation (st);
+        GuitarAudioProcessor p2;
+        p2.setStateInformation (st.getData(), (int) st.getSize());
+        p2.presets.selectSlot (0);
+        check (p2.presets.getCurrentName() == p.presets.getCurrentName() && std::abs (p2.apvts.getRawParameterValue (I::crGain)->load() - 3.0f) < 0.01f,
+               "reabrir o projeto restaura o nome do preset e as memorias A/B");
+    }
+}

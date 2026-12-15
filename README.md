@@ -14,9 +14,24 @@ Processador completo de guitarra (pedais, amplificadores, gabinetes, efeitos), e
 | 6 | Chorus e Delay | ✅ |
 | 7 | Reverb | ✅ |
 | 8 | Equalizador paramétrico 6 bandas | ✅ |
-| 9 | Integração e testes gerais | ✅ (101 testes automáticos) |
+| 9 | Integração e testes gerais | ✅ |
+| 10 | Interface gráfica, presets, A/B, afinador, bypass | ✅ (112 testes automáticos) |
 
-A interface ainda é a genérica do JUCE (lista de todos os parâmetros). O visual próprio é a próxima fase.
+## Interface
+
+Janela de 1200x800 (tamanho ajustável de 75% a 150% na engrenagem), com 7 telas navegáveis pela
+cadeia de sinal no topo: Rig (visão geral), Pedais, Amplificador (High Gain / Clean / Crunch),
+Gabinete e microfone (arraste o mic sobre o cone), Chorus e Delay, Reverb e EQ (arraste as bandas
+no gráfico; roda do mouse ajusta o Q). Todos os controles estão ligados aos parâmetros reais.
+
+Recursos do cabeçalho:
+- **Presets:** 10 de fábrica + os do usuário (salvos em `GuitarPlugin/Presets/*.gpreset` na pasta
+  de dados do usuário). Setas, lista e SALVAR. Um `*` indica preset modificado.
+- **A/B:** duas memórias para comparar timbres.
+- **Afinador:** detecção YIN (precisão < 1 cent), silencia a saída enquanto aberto (configurável).
+- **Bypass:** ligado ao botão de bypass da DAW, com crossfade e latência compensada.
+
+Fontes: Inter e Barlow Condensed (licença SIL OFL, em `Resources/Fonts`).
 
 ## Módulos
 

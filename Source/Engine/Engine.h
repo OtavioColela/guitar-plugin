@@ -27,7 +27,7 @@ public:
     ModuleSlot* getSlot (Stage s) { return slots[(size_t) s].get(); }
 
     // Medidores para a interface (a UI lê com exchange(0)).
-    std::atomic<float> inputPeak { 0.0f }, outputPeak { 0.0f };
+    std::atomic<float> inputPeak { 0.0f }, outputPeak { 0.0f }, outputPeakL { 0.0f }, outputPeakR { 0.0f };
     // Contador de proteções acionadas (NaN/Inf detectado e cadeia reiniciada).
     std::atomic<int> safetyResets { 0 };
     // Andamento da DAW (BPM), atualizado pelo processador a cada bloco; usado pelo Delay em Sync.

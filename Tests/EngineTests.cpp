@@ -267,6 +267,7 @@ int main (int argc, char** argv)
     if (want ("reverb")) testReverb();
     if (want ("eq"))     testEq();
     if (want ("integration")) testIntegration();
+    if (want ("features")) testFeatures();
     std::cout << "\nResultado: " << passes << " OK, " << failures << " falhas" << std::endl;
     return failures == 0 ? 0 : 1;
 }

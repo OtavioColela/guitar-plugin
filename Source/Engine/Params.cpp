@@ -159,7 +159,8 @@ AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
     layout.add (group ("output", "Output",
         db (ID::outGain, "Output Level", -48.0f, 12.0f, 0.0f),
         toggle (ID::outLimiter, "Output Limiter", true),
-        db (ID::outCeiling, "Limiter Ceiling", -12.0f, 0.0f, -0.3f)));
+        db (ID::outCeiling, "Limiter Ceiling", -12.0f, 0.0f, -0.3f),
+        toggle (ID::globalBypass, "Bypass", false)));
 
     return layout;
 }
