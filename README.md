@@ -55,6 +55,20 @@ cmake --build build --config Release
 
 Os plugins ficam em `build/GuitarPlugin_artefacts/Release/`.
 
+### Instalar no Mac
+
+1. Baixe o `Instalador-macOS` em **Actions → última execução verde → Artifacts** e descompacte.
+2. Dê dois cliques no `Guitar-Plugin-<versão>-macOS.pkg`. Como ainda não é assinado pela Apple,
+   o Mac vai bloquear: clique em **Concluído**, abra **Ajustes do Sistema → Privacidade e
+   Segurança**, role até o aviso do Guitar Plugin e clique em **Abrir Mesmo Assim**.
+3. Siga o instalador. Ele coloca:
+   - VST3 em `/Library/Audio/Plug-Ins/VST3` (Ableton, Cubase, Reaper, Studio One…)
+   - Audio Unit em `/Library/Audio/Plug-Ins/Components` (Logic, GarageBand)
+   - app Standalone em `/Applications` (toca sem DAW)
+
+Com uma conta Apple Developer, basta definir `CODESIGN_ID` e notarizar para o instalador abrir
+direto, sem o passo 2.
+
 ### Builds automáticos
 
 A cada push, o GitHub Actions compila para macOS, Windows e Linux, roda os testes, valida o
