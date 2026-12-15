@@ -34,6 +34,10 @@ void GuitarAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock
 void GuitarAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
+    if (auto* ph = getPlayHead())
+        if (auto pos = ph->getPosition())
+            if (auto bpm = pos->getBpm())
+                engine.hostBpm.store (*bpm);
     engine.process (buffer, getTotalNumInputChannels(), getTotalNumOutputChannels());
 }
 

@@ -1,13 +1,32 @@
 #include "Engine.h"
 #include "../Modules/InputModule.h"
 #include "../Modules/OutputModule.h"
+#include "../Modules/NoiseGateModule.h"
+#include "../Modules/PedalsModule.h"
+#include "../Modules/AmpModule.h"
+#include "../Modules/CabModule.h"
+#include "../Modules/ChorusModule.h"
+#include "../Modules/DelayModule.h"
+#include "../Modules/ReverbModule.h"
+#include "../Modules/EqModule.h"
 
 Engine::Engine (juce::AudioProcessorValueTreeState& apvts)
 {
-    // Input e Output estão sempre ativos. Os demais módulos entram nas próximas etapas,
-    // cada um com seu parâmetro de On/Off passado para o ModuleSlot.
-    setSlot (Stage::Input,  std::make_unique<ModuleSlot> (std::make_unique<InputModule>  (apvts)));
-    setSlot (Stage::Output, std::make_unique<ModuleSlot> (std::make_unique<OutputModule> (apvts)));
+    auto on = [&] (const char* id) { return apvts.getRawParameterValue (id); };
+    using std::make_unique;
+    namespace I = ParamIDs;
+
+    // Input e Output estão sempre ativos; os pedais têm On/Off individual dentro do módulo.
+    setSlot (Stage::Input,     make_unique<ModuleSlot> (make_unique<InputModule> (apvts)));
+    setSlot (Stage::NoiseGate, make_unique<ModuleSlot> (make_unique<NoiseGateModule> (apvts), on (I::gateOn)));
+    setSlot (Stage::Pedals,    make_unique<ModuleSlot> (make_unique<PedalsModule> (apvts)));
+    setSlot (Stage::Amp,       make_unique<ModuleSlot> (make_unique<AmpModule> (apvts), on (I::ampOn), 25.0f));
+    setSlot (Stage::Cabinet,   make_unique<ModuleSlot> (make_unique<CabModule> (apvts), on (I::cabOn), 25.0f));
+    setSlot (Stage::Chorus,    make_unique<ModuleSlot> (make_unique<ChorusModule> (apvts), on (I::chOn)));
+    setSlot (Stage::Delay,     make_unique<ModuleSlot> (make_unique<DelayModule> (apvts, hostBpm), on (I::dlOn)));
+    setSlot (Stage::Reverb,    make_unique<ModuleSlot> (make_unique<ReverbModule> (apvts), on (I::rvOn)));
+    setSlot (Stage::EQ,        make_unique<ModuleSlot> (make_unique<EqModule> (apvts), on (I::eqOn)));
+    setSlot (Stage::Output,    make_unique<ModuleSlot> (make_unique<OutputModule> (apvts)));
 }
 
 void Engine::prepare (double sampleRate, int maxBlockSize)

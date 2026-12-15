@@ -68,9 +68,15 @@ namespace test
         }
     }
 
-    inline std::unique_ptr<GuitarAudioProcessor> makeProcessor (double sr, int block, int numIn, int numOut)
+    // cleanChain = true: desliga amp e gabinete (ligados por padrão) para testar só a engine.
+    inline std::unique_ptr<GuitarAudioProcessor> makeProcessor (double sr, int block, int numIn, int numOut, bool cleanChain = true)
     {
         auto p = std::make_unique<GuitarAudioProcessor>();
+        if (cleanChain)
+        {
+            setParam (*p, ParamIDs::ampOn, 0.0f);
+            setParam (*p, ParamIDs::cabOn, 0.0f);
+        }
         juce::AudioProcessor::BusesLayout layout;
         layout.inputBuses.add  (numIn  == 1 ? juce::AudioChannelSet::mono() : juce::AudioChannelSet::stereo());
         layout.outputBuses.add (numOut == 1 ? juce::AudioChannelSet::mono() : juce::AudioChannelSet::stereo());

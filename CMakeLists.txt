@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(GuitarPlugin VERSION 0.1.0)
+project(GuitarPlugin VERSION 0.2.0)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -43,7 +43,7 @@ juce_add_plugin(GuitarPlugin
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE
-    VST3_CATEGORIES Fx Distortion
+    VST3_CATEGORIES Fx Distortion Delay Reverb
     AU_MAIN_TYPE kAudioUnitType_Effect
     COPY_PLUGIN_AFTER_BUILD FALSE)
 
@@ -64,6 +64,12 @@ juce_add_console_app(Render PRODUCT_NAME "Render")
 target_sources(Render PRIVATE Tests/Render.cpp ${ENGINE_SOURCES})
 target_compile_definitions(Render PRIVATE ${COMMON_DEFS} GUITAR_HEADLESS=1)
 target_link_libraries(Render PRIVATE juce::juce_audio_processors juce::juce_audio_formats juce::juce_dsp juce::juce_recommended_config_flags)
+
+# ---------- Demos (gera WAVs de exemplo dos timbres) ----------
+juce_add_console_app(Demos PRODUCT_NAME "Demos")
+target_sources(Demos PRIVATE Tests/Demos.cpp ${ENGINE_SOURCES})
+target_compile_definitions(Demos PRIVATE ${COMMON_DEFS} GUITAR_HEADLESS=1)
+target_link_libraries(Demos PRIVATE juce::juce_audio_processors juce::juce_audio_formats juce::juce_dsp juce::juce_recommended_config_flags)
 
 # ---------- Snapshot da interface (PNG) ----------
 juce_add_console_app(Snapshot PRODUCT_NAME "Snapshot")

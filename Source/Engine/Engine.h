@@ -30,6 +30,8 @@ public:
     std::atomic<float> inputPeak { 0.0f }, outputPeak { 0.0f };
     // Contador de proteções acionadas (NaN/Inf detectado e cadeia reiniciada).
     std::atomic<int> safetyResets { 0 };
+    // Andamento da DAW (BPM), atualizado pelo processador a cada bloco; usado pelo Delay em Sync.
+    std::atomic<double> hostBpm { 120.0 };
 
     static constexpr int firstStereoStage = (int) Stage::Chorus;
 

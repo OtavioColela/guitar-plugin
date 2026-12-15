@@ -2,6 +2,7 @@
 // Cada etapa nova acrescenta seus testes aqui; os anteriores sempre rodam de novo.
 #include "TestUtils.h"
 #include "../Source/Modules/InputModule.h"
+#include "ModuleTests.h"
 
 using namespace test;
 
@@ -168,17 +169,27 @@ static void testStateAndSafety()
     {
         auto p = makeProcessor (48000, 256, 1, 2);
         juce::Random rng (7);
-        // Compara o valor efetivo (texto exibido), ex.: um botão em 0,85 vale "On".
-        juce::StringArray saved;
-        for (auto* prm : p->getParameters()) { prm->setValueNotifyingHost (rng.nextFloat()); saved.add (prm->getCurrentValueAsText()); }
+        // Compara o valor efetivo: texto igual (botões/escolhas) ou diferença < 1e-5 (contínuos,
+        // o XML arredonda a 7ª casa decimal).
+        juce::StringArray saved; std::vector<float> savedNorm;
+        for (auto* prm : p->getParameters())
+        {
+            prm->setValueNotifyingHost (rng.nextFloat());
+            saved.add (prm->getCurrentValueAsText()); savedNorm.push_back (prm->getValue());
+        }
         juce::MemoryBlock state; p->getStateInformation (state);
         for (auto* prm : p->getParameters()) prm->setValueNotifyingHost (prm->getDefaultValue());
 
         auto p2 = makeProcessor (48000, 256, 1, 2);   // nova instancia, como reabrir o projeto
         p2->setStateInformation (state.getData(), (int) state.getSize());
         bool same = true; int i = 0;
-        for (auto* prm : p2->getParameters()) same &= prm->getCurrentValueAsText() == saved[i++];
-        check (same, "salvar e reabrir restaura todos os " + juce::String ((int) saved.size()) + " parametros");
+        for (auto* prm : p2->getParameters())
+        {
+            const bool ok = prm->getCurrentValueAsText() == saved[i] || std::abs (prm->getValue() - savedNorm[(size_t) i]) < 1e-5f;
+            if (! ok) std::cout << "    difere: " << prm->getName (64) << " salvo=" << saved[i] << " restaurado=" << prm->getCurrentValueAsText() << std::endl;
+            same &= ok; ++i;
+        }
+        check (same, "salvar e reabrir restaura todos os " + juce::String (saved.size()) + " parametros");
         check (p->getParameters().size() > 0 && p->getLatencySamples() == p2->getLatencySamples(), "latencia reportada consistente");
     }
     {
@@ -229,16 +240,33 @@ static void testPerformance()
     check (ms < 30000.0, "processa mais rapido que tempo real");
 }
 
-int main()
+int main (int argc, char** argv)
 {
+    juce::ignoreUnused (argc);
+    const juce::String only = argc > 1 ? juce::String (argv[1]) : juce::String();
     juce::ScopedJuceInitialiser_GUI init;
-    testModuleSlot();
-    testFormatsAndRates();
-    testTransparency();
-    testInputGain();
-    testOutputAndLimiter();
-    testStateAndSafety();
-    testPerformance();
+    if (only.isEmpty() || only == "engine")
+    {
+        testModuleSlot();
+        testFormatsAndRates();
+        testTransparency();
+        testInputGain();
+        testOutputAndLimiter();
+        testStateAndSafety();
+        testPerformance();
+    }
+
+    // Filtro opcional: EngineTests <nome> roda só um grupo (ex.: EngineTests amps)
+    auto want = [&] (const char* n) { return only.isEmpty() || only == n; };
+    if (want ("gate"))   testNoiseGate();
+    if (want ("pedals")) testPedals();
+    if (want ("amps"))   testAmps();
+    if (want ("cab"))    testCab();
+    if (want ("chorus")) testChorus();
+    if (want ("delay"))  testDelay();
+    if (want ("reverb")) testReverb();
+    if (want ("eq"))     testEq();
+    if (want ("integration")) testIntegration();
     std::cout << "\nResultado: " << passes << " OK, " << failures << " falhas" << std::endl;
     return failures == 0 ? 0 : 1;
 }

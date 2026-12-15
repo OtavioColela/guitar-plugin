@@ -1,0 +1,8 @@
+n0 = 0;
+n1 = -C1*R1*t + C1*R1 + C1*R2*l + C1*R3*m + C2*R2*l + C2*R3*m + C3*R3*m;
+n2 = C1*C2*R1*R2*l + C1*C2*R1*R3*m - C1*C2*R1*R4*t + C1*C2*R1*R4 + C1*C2*R2*R4*l + C1*C2*R3*R4*m + C1*C3*R1*R3*m - C1*C3*R1*R4*t + C1*C3*R1*R4 + C1*C3*R2*R3*l*m + C1*C3*R2*R4*l + C1*C3*R3*R4*m + C2*C3*R2*R3*l*m;
+n3 = C1*C2*C3*R1*R2*R3*l*m - C1*C2*C3*R1*R2*R4*l*t + C1*C2*C3*R1*R2*R4*l + C1*C2*C3*R2*R3*R4*l*m;
+d0 = 1;
+d1 = C1*R1 + C1*R2*l + C1*R3*m + C2*R2*l + C2*R3*m + C2*R4 + C3*R3*m + C3*R4;
+d2 = C1*C2*R1*R2*l + C1*C2*R1*R3*m + C1*C2*R1*R4 + C1*C2*R2*R4*l + C1*C2*R3*R4*m + C1*C3*R1*R3*m + C1*C3*R1*R4 + C1*C3*R2*R3*l*m + C1*C3*R2*R4*l + C1*C3*R3*R4*m + C2*C3*R2*R3*l*m + C2*C3*R2*R4*l;
+d3 = C1*C2*C3*R1*R2*R3*l*m + C1*C2*C3*R1*R2*R4*l + C1*C2*C3*R2*R3*R4*l*m;

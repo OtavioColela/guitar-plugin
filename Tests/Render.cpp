@@ -2,6 +2,7 @@
 // Uso: Render entrada.wav saida.wav [param=valor ...]   ex.: Render di.wav out.wav in_gain=6
 #include "TestUtils.h"
 #include <juce_audio_formats/juce_audio_formats.h>
+#include "../Source/Modules/CabModule.h"
 
 int main (int argc, char** argv)
 {
@@ -19,7 +20,7 @@ int main (int argc, char** argv)
     io.clear();
     r->read (&io, 0, (int) r->lengthInSamples, 0, true, inCh > 1);
 
-    auto p = test::makeProcessor (sr, 512, inCh, 2);
+    auto p = test::makeProcessor (sr, 512, inCh, 2, false);
     for (int i = 3; i < argc; ++i)
     {
         auto kv = juce::StringArray::fromTokens (argv[i], "=", "");
@@ -27,6 +28,15 @@ int main (int argc, char** argv)
             test::setParam (*p, kv[0].toRawUTF8(), kv[1].getFloatValue());
         else
             std::cerr << "Parametro ignorado: " << argv[i] << "\n";
+    }
+    p->prepareToPlay (sr, 512);
+    if (auto* cab = dynamic_cast<CabModule*> (&p->engine.getSlot (Stage::Cabinet)->getModule()))
+    {
+        // a IR do gabinete é carregada de forma assíncrona: espera antes de processar
+        juce::AudioBuffer<float> warm (2, 512); juce::MidiBuffer mb;
+        for (int k = 0; k < 40; ++k) { warm.clear(); p->processBlock (warm, mb); juce::Thread::sleep (2); }
+        cab->waitUntilIRGenerated (2000);
+        p->engine.reset();
     }
     test::run (*p, io, 512);
 
