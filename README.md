@@ -15,7 +15,8 @@ Processador completo de guitarra (pedais, amplificadores, gabinetes, efeitos), e
 | 7 | Reverb | ✅ |
 | 8 | Equalizador paramétrico 6 bandas | ✅ |
 | 9 | Integração e testes gerais | ✅ |
-| 10 | Interface gráfica, presets, A/B, afinador, bypass | ✅ (112 testes automáticos) |
+| 10 | Interface gráfica, presets, A/B, afinador, bypass | ✅ |
+| 11 | High Gain remodelado a partir de gravações reais (DI + amp em 23 ajustes) | ✅ (113 testes automáticos) |
 
 ## Interface
 
@@ -42,10 +43,10 @@ Fontes: Inter e Barlow Condensed (licença SIL OFL, em `Resources/Fonts`).
 | Overdrive | On, Drive, Tone, Level, Clipping (sim./assim.) | Circuito de op-amp com diodos na realimentação; graves não saturam (passa-altas de 720 Hz no ramo de clipagem); oversampling 4x |
 | Distortion | On, Gain, Tone, Level, Blend | Op-amp de ganho alto com banda limitada + diodos para o terra; tanh com anti-aliasing (ADAA) e oversampling 8x |
 | Ordem dos pedais | Overdrive > Distortion ou o inverso | Troca com fade de 8 ms |
-| Amp High Gain | Channel (Clean/Vintage/Modern), Gain, Bass, Mid, Treble, Presence, Master, Rectifier (válvula/silício) | 4 estágios de triodo em cascata, tone stack de alto ganho, sag do retificador |
+| Amp High Gain | Gain, Bass, Mid, Treble, Presence, Master | 4 estágios de triodo em cascata com EQ, presença, master e sag ajustados automaticamente (CMA-ES) a 23 gravações do amp real; ferramentas em `tools/hgfit` |
 | Amp Clean | Volume, Bass, Mid, Treble, Bright, Master | Tone stack americano logo após o 1º estágio, muito headroom, cap de brilho no volume |
 | Amp Crunch | Input (High/Low), Preamp Gain, Bass, Mid, Treble, Presence, Master | Catodo parcialmente desacoplado, cap de brilho no ganho, estágio polarizado frio, tone stack britânico |
-| Gabinete | On, Cabinet (4), Speaker (5), Mic (3), Position, Distance, Mic Level | IR de fase mínima gerada por modelo (caixa + falante + mic + posição + proximidade + reflexão do chão), convolução de latência zero |
+| Gabinete | On, Cabinet (4 + Captura HG, medida nas gravações), Speaker (5), Mic (3), Position, Distance, Mic Level | IR de fase mínima gerada por modelo (caixa + falante + mic + posição + proximidade + reflexão do chão), convolução de latência zero |
 | Chorus | On, Rate, Depth, Tone, Effect Level, Mix | Linha modulada estilo BBD, estéreo com LFO invertido |
 | Delay | On, Time, Sync, Division, Feedback, Tone, Effect Level, Mix, Ping-Pong, Tap | Sync com o BPM da DAW, tap tempo, feedback saturado (não explode), troca de tempo sem clique |
 | Reverb | On, Type (Room/Hall/Plate/Chamber/Spring), Decay, Pre-Delay, Size, Damping, Diffusion, Modulation, Low Cut, High Cut, Width, Dry, Wet, Mix | FDN 8 linhas com RT60 exato; mola com dispersão por allpass |

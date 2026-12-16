@@ -3,9 +3,11 @@
 #include "../Engine/Params.h"
 #include "../DSP/AmpCircuit.h"
 #include "../DSP/Oversampler.h"
+#include "../DSP/HighGainModel.h"
+#include "../DSP/HighGainFit.h"
 
 // Seção de amplificador: três modelos com circuitos próprios. Só um toca por vez; a troca de
-// modelo (ou de canal do High Gain) faz crossfade de 40 ms entre os dois circuitos, sem clique.
+// modelo faz crossfade de 40 ms entre os dois circuitos, sem clique.
 // O amp inteiro roda em oversampling (8x a 44,1/48 kHz) para evitar aliasing em ganho alto.
 class AmpModule : public Module
 {
@@ -16,8 +18,7 @@ public:
     {
         namespace I = ParamIDs;
         model = s.getRawParameterValue (I::ampModel);
-        hgChannel = s.getRawParameterValue (I::hgChannel);
-        const char* ids[numKnobs] = { I::hgGain, I::hgBass, I::hgMid, I::hgTreble, I::hgPresence, I::hgMaster, I::hgRectifier,
+        const char* ids[numKnobs] = { I::hgGain, I::hgBass, I::hgMid, I::hgTreble, I::hgPresence, I::hgMaster,
                                       I::clVolume, I::clBass, I::clMid, I::clTreble, I::clBright, I::clMaster,
                                       I::crInput, I::crGain, I::crBass, I::crMid, I::crTreble, I::crPresence, I::crMaster };
         for (int i = 0; i < numKnobs; ++i) knobParams[(size_t) i] = s.getRawParameterValue (ids[i]);
@@ -81,16 +82,16 @@ public:
     const gdsp::AmpCircuit& getActiveCircuit() const { return circuit[active]; }
 
 private:
-    static constexpr int numKnobs = 20, tickLen = 32;
+    static constexpr int numKnobs = 19, tickLen = 32;
     // Índices em knobs[]
-    enum { HG_GAIN, HG_BASS, HG_MID, HG_TREBLE, HG_PRES, HG_MASTER, HG_RECT,
+    enum { HG_GAIN, HG_BASS, HG_MID, HG_TREBLE, HG_PRES, HG_MASTER,
            CL_VOL, CL_BASS, CL_MID, CL_TREBLE, CL_BRIGHT, CL_MASTER,
            CR_INPUT, CR_GAIN, CR_BASS, CR_MID, CR_TREBLE, CR_PRES, CR_MASTER };
 
     int wantedKey() const
     {
         const int m = juce::jlimit (0, 2, (int) std::lround (model->load()));
-        return m == HighGain ? m * 10 + juce::jlimit (0, 2, (int) std::lround (hgChannel->load())) : m * 10;
+        return m * 10;
     }
 
     static float master (float knob) { return gdsp::audioTaper (knob, -48.0f) * 2.0f; }
@@ -100,32 +101,11 @@ private:
     {
         using Cfg = gdsp::TriodeStage::Config;
         gdsp::AmpCircuit::Structure s;
-        const int m = k / 10, ch = k % 10;
+        const int m = k / 10;
 
-        if (m == HighGain)
+        if (m == HighGain)   // modelo ajustado por gravações de um amp real (ver HighGainModel.h)
         {
-            s.toneStack = gdsp::ToneStackPresets::highGain;
-            s.toneStackMakeupDb = 16.0f;
-            s.outputHpHz = 55.0; s.outputLpHz = 10500.0;
-            s.powerDrive = 1.1f;
-            if (ch == 0)   // canal limpo
-            {
-                s.numStages = 2; s.gainPotBefore = 1; s.toneStackBefore = 2;
-                s.stages[0] = Cfg { 1.8f, 0.10f, 0.05f, 20.0, 18000.0 };
-                s.stages[1] = Cfg { 2.5f, 0.05f, 0.10f, 25.0, 16000.0 };
-                s.toneStack = gdsp::ToneStackPresets::american;
-                s.makeupDb = 2.0f;
-            }
-            else           // Vintage (1) e Modern (2): quatro estágios em cascata, interestágios "apertados"
-            {
-                const bool modern = ch == 2;
-                s.numStages = 4; s.gainPotBefore = 1; s.toneStackBefore = 4;
-                s.stages[0] = Cfg { 3.0f, 0.15f, 0.10f, 25.0, 16000.0, 120.0, -3.0 };
-                s.stages[1] = Cfg { modern ? 9.0f : 6.5f, -0.30f, 0.40f, modern ? 140.0 : 110.0, 9500.0 };
-                s.stages[2] = Cfg { modern ? 7.0f : 5.0f, -0.20f, 0.30f, 60.0, 8500.0 };
-                s.stages[3] = Cfg { modern ? 3.0f : 2.2f, 0.00f, 0.20f, 35.0, 12000.0 };
-                s.makeupDb = modern ? -7.0f : -6.0f;
-            }
+            s = gdsp::hg::structure (gdsp::hg::fitted);
         }
         else if (m == Clean)   // três estágios: pré, tone stack, volume, segundo estágio, inversor de fase
         {
@@ -160,20 +140,14 @@ private:
     gdsp::AmpCircuit::Controls controlsFor (int k) const
     {
         gdsp::AmpCircuit::Controls c;
-        const int m = k / 10, ch = k % 10;
+        const int m = k / 10;
         auto kn = [&] (int i) { return knobs[(size_t) i]; };
 
         if (m == HighGain)
         {
-            c.gainPot = gdsp::audioTaper (kn (HG_GAIN), ch == 0 ? -30.0f : -42.0f);
-            c.treble = kn (HG_TREBLE) / 10.0f; c.mid = kn (HG_MID) / 10.0f; c.bass = kn (HG_BASS) / 10.0f;
-            c.presenceDb = kn (HG_PRES); c.presenceHz = 3800.0f;
-            c.resonanceDb = ch == 0 ? 0.0f : 2.5f;
-            c.master = master (kn (HG_MASTER));
-            c.sag = 0.25f + 0.55f * (1.0f - kn (HG_RECT));        // válvula = mais sag
-            c.voicingHz = ch == 2 ? 650.0f : 800.0f;
-            c.voicingDb = ch == 2 ? -2.5f : (ch == 1 ? 2.5f : 0.0f);
-            c.tiltDb = ch == 2 ? 2.5f : 0.0f;
+            gdsp::hg::Knobs hk { kn (HG_GAIN) / 10.0f, kn (HG_BASS) / 10.0f, kn (HG_MID) / 10.0f,
+                                 kn (HG_TREBLE) / 10.0f, kn (HG_PRES) / 10.0f, kn (HG_MASTER) / 10.0f };
+            c = gdsp::hg::controls (gdsp::hg::fitted, hk);
         }
         else if (m == Clean)
         {
@@ -219,7 +193,6 @@ private:
     }
 
     std::atomic<float>* model = nullptr;
-    std::atomic<float>* hgChannel = nullptr;
     std::array<std::atomic<float>*, numKnobs> knobParams {};
     std::array<float, numKnobs> knobs {};
 

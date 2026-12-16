@@ -145,7 +145,7 @@ int main (int argc, char** argv)
     write (hg, dir.getChildFile ("03 High Gain - DI.wav"));
     write (process (hg, [] (GuitarAudioProcessor& p)
     {
-        setParam (p, I::ampModel, 0); setParam (p, I::hgChannel, 2); setParam (p, I::hgGain, 7); setParam (p, I::hgMid, 4.5f); setParam (p, I::hgPresence, 5);
+        setParam (p, I::ampModel, 0); setParam (p, I::hgGain, 7); setParam (p, I::hgMid, 4.5f); setParam (p, I::hgPresence, 5);
         setParam (p, I::gateOn, 1); setParam (p, I::gateThreshold, -50);
         setParam (p, I::odOn, 1); setParam (p, I::odDrive, 0); setParam (p, I::odLevel, 6); setParam (p, I::odTone, 6);
         setParam (p, I::cabType, 0); setParam (p, I::cabSpeaker, 2); setParam (p, I::cabMic, 0); setParam (p, I::cabPosition, 20);

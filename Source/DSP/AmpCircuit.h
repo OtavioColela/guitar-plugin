@@ -76,6 +76,9 @@ struct AmpCircuit
         float powerDrive = 1.0f;
         double outputHpHz = 50.0, outputLpHz = 11000.0;
         float makeupDb = 0.0f;
+        // EQ paramétrico no lugar do tone stack passivo (usado pelo modelo ajustado por gravações)
+        bool parametricEq = false;
+        double inputHpHz = 0.0;   // passa-altas antes do 1º estágio ("tight"); 0 = desligado
     };
 
     // Valores contínuos, atualizados com suavização (knobs).
@@ -88,6 +91,7 @@ struct AmpCircuit
         float tiltDb = 0.0f;
         float master = 1.0f, presenceDb = 0.0f, presenceHz = 4000.0f, resonanceDb = 0.0f;
         float sag = 0.2f;
+        float bassDb = 0.0f, bassHz = 120.0f, midDb = 0.0f, midHz = 700.0f, midQ = 0.8f, trebleDb = 0.0f, trebleHz = 2500.0f;
     };
 
     void prepare (double sampleRate, const Structure& s)
@@ -102,6 +106,7 @@ struct AmpCircuit
         otHp.setup (Svf::Type::HighPass, fs, st.outputHpHz, 0.75);
         otLp.setup (Svf::Type::LowPass, fs, st.outputLpHz, 0.75);
         makeup = juce::Decibels::decibelsToGain (st.makeupDb);
+        if (st.inputHpHz > 0.0) inputHp.setup (Svf::Type::HighPass, fs, st.inputHpHz, 0.707);
         envAtt = (float) (1.0 - std::exp (-1.0 / (0.015 * fs)));
         envRel = (float) (1.0 - std::exp (-1.0 / (0.250 * fs)));
         reset();
@@ -110,7 +115,7 @@ struct AmpCircuit
     void reset()
     {
         for (auto& s : stages) s.reset();
-        toneStack.reset(); inputShelf.reset(); bright.reset(); voicing.reset(); tilt.reset();
+        toneStack.reset(); inputShelf.reset(); inputHp.reset(); eqBass.reset(); eqMid.reset(); eqTreble.reset(); bright.reset(); voicing.reset(); tilt.reset();
         presence.reset(); resonance.reset(); otHp.reset(); otLp.reset();
         env = 0.0f;
     }
@@ -120,7 +125,14 @@ struct AmpCircuit
         ctl = c;
         inputShelf.setup (Svf::Type::HighShelf, fs, 4000.0, 0.7, c.inputShelfDb);
         bright.setup (Svf::Type::HighShelf, fs, c.brightHz, 0.6, c.brightDb);
-        toneStack.setControls (c.treble, c.mid, c.bass);
+        if (st.parametricEq)
+        {
+            eqBass.setup (Svf::Type::LowShelf, fs, c.bassHz, 0.7, c.bassDb);
+            eqMid.setup (Svf::Type::Bell, fs, c.midHz, c.midQ, c.midDb);
+            eqTreble.setup (Svf::Type::HighShelf, fs, c.trebleHz, 0.7, c.trebleDb);
+        }
+        else
+            toneStack.setControls (c.treble, c.mid, c.bass);
         voicing.setup (Svf::Type::Bell, fs, c.voicingHz, c.voicingQ, c.voicingDb);
         tilt.setup (Svf::Type::HighShelf, fs, 2500.0, 0.6, c.tiltDb);
         presence.setup (Svf::Type::HighShelf, fs, c.presenceHz, 0.7, c.presenceDb);
@@ -132,13 +144,14 @@ struct AmpCircuit
     inline float process (float x) noexcept
     {
         x = inputShelf.process (x) * ctl.inputGain;
+        if (st.inputHpHz > 0.0) x = inputHp.process (x);
         for (int i = 0; i < st.numStages; ++i)
         {
-            if (i == st.toneStackBefore) x = toneStack.process (x) * toneStackMakeup;
+            if (i == st.toneStackBefore) x = tone (x);
             if (i == st.gainPotBefore)   x = bright.process (x * ctl.gainPot);
             x = stages[(size_t) i].process (x);
         }
-        if (st.toneStackBefore >= st.numStages) x = toneStack.process (x) * toneStackMakeup;
+        if (st.toneStackBefore >= st.numStages) x = tone (x);
 
         x = tilt.process (voicing.process (x));
         x = resonance.process (presence.process (x * ctl.master * st.powerDrive));
@@ -152,13 +165,19 @@ struct AmpCircuit
         return otLp.process (otHp.process (y)) * makeup;
     }
 
+    inline float tone (float x) noexcept
+    {
+        if (st.parametricEq) return eqTreble.process (eqMid.process (eqBass.process (x))) * toneStackMakeup;
+        return toneStack.process (x) * toneStackMakeup;
+    }
+
     double fs = 192000.0;
     Structure st;
     Controls ctl;
     std::array<TriodeStage, maxStages> stages;
     ToneStack toneStack;
     float toneStackMakeup = 1.0f, makeup = 1.0f;
-    Svf inputShelf, bright, voicing, tilt, presence, resonance, otHp, otLp;
+    Svf inputShelf, bright, voicing, tilt, presence, resonance, otHp, otLp, inputHp, eqBass, eqMid, eqTreble;
     float env = 0.0f, envAtt = 0.001f, envRel = 0.0001f;
 };
 }

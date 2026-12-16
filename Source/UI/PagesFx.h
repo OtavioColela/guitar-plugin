@@ -13,7 +13,7 @@ class CabPage : public PageBase
 public:
     explicit CabPage (GuitarAudioProcessor& p) : PageBase (p)
     {
-        add (cabSel = std::make_unique<Segmented> (apvts, I::cabType, juce::StringArray { "4x12 fechada", "2x12 fechada", "2x12 aberta", "1x12 aberta" }, Segmented::Style::Cards));
+        add (cabSel = std::make_unique<Segmented> (apvts, I::cabType, juce::StringArray { "4x12 fechada", "2x12 fechada", "2x12 aberta", "1x12 aberta", "Captura HG" }, Segmented::Style::Cards));
         add (spkSel = std::make_unique<Segmented> (apvts, I::cabSpeaker, juce::StringArray { "British 25W", "British 75W", "Vintage 30W", "American Alnico", "American Ceramic" }, Segmented::Style::Column,
                                                     juce::StringArray { juce::String::fromUTF8 ("médios quentes, macio"), juce::String::fromUTF8 ("médio escavado, mais agudo"), juce::String::fromUTF8 ("médio-agudo agressivo"),
                                                                         juce::String::fromUTF8 ("brilho e definição"), "limpo e estendido" }));
@@ -39,7 +39,7 @@ public:
     {
         gdsp::CabSettings s { juce::roundToInt (pv (apvts, I::cabType)), juce::roundToInt (pv (apvts, I::cabSpeaker)), juce::roundToInt (pv (apvts, I::cabMic)),
                               pv (apvts, I::cabPosition) * 0.01f, pv (apvts, I::cabDistance) };
-        if (! (s == shown)) { shown = s; computeCurve(); repaint(); }
+        if (! (s == shown)) { shown = s; spkSel->setEnabled (s.cab != gdsp::CabIRGenerator::capturedCabIndex); spkSel->setAlpha (spkSel->isEnabled() ? 1.0f : 0.4f); computeCurve(); repaint(); }
     }
 
     void resized() override
@@ -73,7 +73,7 @@ public:
             g.setColour (juce::Colour (0xff26282C));
             for (float x = cloth.getX() - cloth.getHeight(); x < cloth.getRight(); x += 4.0f) g.drawLine (x, cloth.getBottom(), x + cloth.getHeight(), cloth.getY(), 2.0f);
         }
-        const int n = shown.cab == 0 ? 4 : (shown.cab == 3 ? 1 : 2);
+        const int n = (shown.cab == 0 || shown.cab == 4) ? 4 : (shown.cab == 3 ? 1 : 2);
         const float sr = n == 1 ? 150.0f : (n == 2 ? 118.0f : 96.0f);
         std::vector<juce::Point<float>> centres;
         if (n == 4) for (int i = 0; i < 4; ++i) centres.push_back ({ cloth.getX() + cloth.getWidth() * (i % 2 ? 0.73f : 0.27f), cloth.getY() + cloth.getHeight() * (i / 2 ? 0.74f : 0.26f) });

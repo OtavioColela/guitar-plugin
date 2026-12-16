@@ -132,7 +132,7 @@ private:
         auto txt = [this] (const char* id) { auto* p = apvts.getParameter (id); return formatValue (*p, p->convertFrom0to1 (p->getValue())); };
         const int model = juce::roundToInt (pv (apvts, I::ampModel));
         const juce::StringArray models { "High Gain", "Clean", "Crunch" };
-        const juce::StringArray cabs { "4x12", "2x12 F", "2x12 A", "1x12" };
+        const juce::StringArray cabs { "4x12", "2x12 F", "2x12 A", "1x12", "Captura HG" };
         const juce::StringArray spk { "Br25", "Br75", "V30", "Alnico", "Ceramic" };
         const juce::StringArray rv { "Room", "Hall", "Plate", "Chamber", "Spring" };
         auto off = [] (bool on, const juce::String& s) { return on ? s : juce::String ("desligado"); };
@@ -142,7 +142,7 @@ private:
             { "OD", off (pon (apvts, I::odOn), "Drive " + juce::String (pv (apvts, I::odDrive), 1)), pon (apvts, I::odOn), Page::Pedals },
             { "DIST", off (pon (apvts, I::distOn), "Gain " + juce::String (pv (apvts, I::distGain), 1)), pon (apvts, I::distOn), Page::Pedals },
             { "AMP", off (pon (apvts, I::ampOn), models[model]), pon (apvts, I::ampOn), Page::Amp },
-            { "CAB", off (pon (apvts, I::cabOn), cabs[juce::roundToInt (pv (apvts, I::cabType))] + juce::String::fromUTF8 (" · ") + spk[juce::roundToInt (pv (apvts, I::cabSpeaker))]), pon (apvts, I::cabOn), Page::Cab },
+            { "CAB", off (pon (apvts, I::cabOn), juce::roundToInt (pv (apvts, I::cabType)) == 4 ? cabs[4] : cabs[juce::roundToInt (pv (apvts, I::cabType))] + juce::String::fromUTF8 (" · ") + spk[juce::roundToInt (pv (apvts, I::cabSpeaker))]), pon (apvts, I::cabOn), Page::Cab },
             { "CHORUS", off (pon (apvts, I::chOn), txt (I::chRate)), pon (apvts, I::chOn), Page::Effects },
             { "DELAY", off (pon (apvts, I::dlOn), pon (apvts, I::dlSync) ? apvts.getParameter (I::dlDivision)->getCurrentValueAsText() : txt (I::dlTime)), pon (apvts, I::dlOn), Page::Effects },
             { "REVERB", off (pon (apvts, I::rvOn), rv[juce::roundToInt (pv (apvts, I::rvType))] + " " + txt (I::rvDecay)), pon (apvts, I::rvOn), Page::Reverb },

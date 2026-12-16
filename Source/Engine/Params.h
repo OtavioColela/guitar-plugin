@@ -34,14 +34,12 @@ namespace ParamIDs
     inline constexpr const char* ampOn = "amp_on";
     inline constexpr const char* ampModel = "amp_model";
     // High Gain (inspirado em amp retificado americano de alto ganho)
-    inline constexpr const char* hgChannel = "hg_channel";
     inline constexpr const char* hgGain = "hg_gain";
     inline constexpr const char* hgBass = "hg_bass";
     inline constexpr const char* hgMid = "hg_mid";
     inline constexpr const char* hgTreble = "hg_treble";
     inline constexpr const char* hgPresence = "hg_presence";
     inline constexpr const char* hgMaster = "hg_master";
-    inline constexpr const char* hgRectifier = "hg_rectifier";
     // Clean (inspirado em combo clean americano de alto headroom)
     inline constexpr const char* clVolume = "cl_volume";
     inline constexpr const char* clBass = "cl_bass";
@@ -120,10 +118,8 @@ namespace ParamChoices
     inline const juce::StringArray pedalOrder { "Overdrive > Distortion", "Distortion > Overdrive" };
     inline const juce::StringArray odClip { "Symmetric", "Asymmetric" };
     inline const juce::StringArray ampModel { "High Gain", "Clean", "Crunch" };
-    inline const juce::StringArray hgChannel { "Clean", "Vintage", "Modern" };
-    inline const juce::StringArray hgRectifier { "Tube (spongy)", "Silicon (tight)" };
     inline const juce::StringArray crInput { "High", "Low" };
-    inline const juce::StringArray cabType { "4x12 Closed", "2x12 Closed", "2x12 Open", "1x12 Open" };
+    inline const juce::StringArray cabType { "4x12 Closed", "2x12 Closed", "2x12 Open", "1x12 Open", "Captured 4x12 HG" };
     inline const juce::StringArray cabSpeaker { "British 25W", "British 75W", "Vintage 30W", "American Alnico", "American Ceramic" };
     inline const juce::StringArray cabMic { "Dynamic (cardioid)", "Large Dynamic", "Ribbon (figure-8)" };
     inline const juce::StringArray dlDivision { "1/1", "1/2", "1/2 dotted", "1/2 triplet", "1/4", "1/4 dotted", "1/4 triplet",

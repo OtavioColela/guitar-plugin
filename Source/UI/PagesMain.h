@@ -204,7 +204,7 @@ private:
         void update()
         {
             auto t = [this] (const char* pid) { auto* p = apvts.getParameter (pid); return formatValue (*p, p->convertFrom0to1 (p->getValue())); };
-            const juce::StringArray rv { "Room", "Hall", "Plate", "Chamber", "Spring" }, cabs { "4x12 fechada", "2x12 fechada", "2x12 aberta", "1x12 aberta" };
+            const juce::StringArray rv { "Room", "Hall", "Plate", "Chamber", "Spring" }, cabs { "4x12 fechada", "2x12 fechada", "2x12 aberta", "1x12 aberta", "Captura HG" };
             const juce::String n (name);
             if (n == "OVERDRIVE") { detail = "Drive " + juce::String (pv (apvts, I::odDrive), 1) + juce::String::fromUTF8 (" · Tone ") + juce::String (pv (apvts, I::odTone), 1); amount = pv (apvts, I::odDrive) / 10.0f; }
             else if (n == "DISTORTION") { detail = "Gain " + juce::String (pv (apvts, I::distGain), 1) + juce::String::fromUTF8 (" · Blend ") + t (I::distBlend); amount = pv (apvts, I::distGain) / 10.0f; }
@@ -375,8 +375,6 @@ public:
         add (tabs = std::make_unique<Segmented> (apvts, I::ampModel, juce::StringArray { "High Gain", "Clean", "Crunch" }));
         addAndMakeVisible (ampOn);
         // High Gain
-        add (hgChannel = std::make_unique<Segmented> (apvts, I::hgChannel, juce::StringArray { "CLEAN", "VINTAGE", "MODERN" }, Segmented::Style::Column));
-        add (hgRect = std::make_unique<Segmented> (apvts, I::hgRectifier, juce::StringArray { juce::String::fromUTF8 ("VÁLVULA"), juce::String::fromUTF8 ("SILÍCIO") }, Segmented::Style::Column));
         for (auto [id, l] : { std::pair { I::hgGain, "Gain" }, { I::hgBass, "Bass" }, { I::hgMid, "Mid" }, { I::hgTreble, "Treble" }, { I::hgPresence, "Presence" }, { I::hgMaster, "Master" } })
             knobs[0].push_back (mk (apvts, id, l, 70));
         // Clean
@@ -394,12 +392,10 @@ public:
     void refresh() override
     {
         const int m = model();
-        const int ch = juce::roundToInt (pv (apvts, I::hgChannel));
-        if (m != lastModel || ch != lastChannel)
+        if (m != lastModel)
         {
-            lastModel = m; lastChannel = ch;
+            lastModel = m;
             for (int i = 0; i < 3; ++i) for (auto& k : knobs[i]) k->setVisible (i == m);
-            hgChannel->setVisible (m == 0); hgRect->setVisible (m == 0);
             bright->setVisible (m == 1); crInput->setVisible (m == 2);
             resized();
             repaint();
@@ -413,13 +409,10 @@ public:
         const int m = model();
         const int y = 82 + 10 + 112 + 10;   // painel de controles
         auto controls = juce::Rectangle<int> (24 + 10 + 22, y, 1152 - 20 - 44, 198);
-        auto left = controls.removeFromLeft (m == 0 ? 120 : 104);
-        hgChannel->setBounds (left.withSizeKeepingCentre (118, 102).translated (0, 12));
+        auto left = m == 0 ? juce::Rectangle<int>() : controls.removeFromLeft (104);
         bright->setBounds (left.withSizeKeepingCentre (40, 64).translated (0, -6));
         crInput->setBounds (left.withSizeKeepingCentre (96, 66).translated (0, 12));
-        auto right = m == 0 ? controls.removeFromRight (130) : juce::Rectangle<int>();
-        hgRect->setBounds (right.withSizeKeepingCentre (104, 66).translated (0, 2));
-        controls.reduce (30, 0);
+        controls.reduce (m == 0 ? 60 : 30, 0);
         layoutRow (knobs[m], controls.withTrimmedTop (44));
     }
 
@@ -428,7 +421,6 @@ public:
         g.fillAll (col::bg);
         title (g, "AMPLIFICADOR");
         const int m = model();
-        const int ch = juce::roundToInt (pv (apvts, I::hgChannel));
         auto head = juce::Rectangle<float> (24, 82, 1152, 340);
         const juce::Colour outer[] = { juce::Colour (0xff1A1B1E), juce::Colour (0xffAEB4BB), juce::Colour (0xff1D1C1A) };
         const juce::Colour panelC[] = { juce::Colour (0xff121315), juce::Colour (0xffD3D7DC), juce::Colour (0xffC8A24A) };
@@ -451,19 +443,14 @@ public:
 
         g.setColour (panelC[m]); g.fillRoundedRectangle (inner, 8.0f);
         const auto ink = m == 0 ? juce::Colour (0xffB9BDC4) : col::ink;
-        g.setColour (ink.withAlpha (m == 0 ? 1.0f : 0.3f));
-        const float lx = inner.getX() + 22.0f + (m == 0 ? 120.0f : 104.0f) + 11.0f;
-        g.fillRect (lx, inner.getY() + 26.0f, 1.0f, inner.getHeight() - 52.0f);
-        if (m == 0) g.fillRect (inner.getRight() - 22.0f - 130.0f - 11.0f, inner.getY() + 26.0f, 1.0f, inner.getHeight() - 52.0f);
+        g.setColour (ink.withAlpha (0.3f));
+        if (m != 0) g.fillRect (inner.getX() + 22.0f + 104.0f + 11.0f, inner.getY() + 26.0f, 1.0f, inner.getHeight() - 52.0f);
         g.setColour (m == 0 ? juce::Colour (0xffB9BDC4) : juce::Colour (0xff1A1B1E)); g.setFont (Fonts::label (13.0f, true, 0.14f));
         const float colX = inner.getX() + 22.0f;
         if (m == 0)
         {
-            g.drawText ("CANAL", juce::Rectangle<float> (colX, inner.getY() + 30, 120, 16), juce::Justification::centredLeft);
-            g.drawText ("RETIFICADOR", juce::Rectangle<float> (inner.getRight() - 22 - 130, inner.getY() + 50, 130, 16), juce::Justification::centred);
             g.setColour (col::muted); g.setFont (Fonts::body (11.0f));
-            g.drawText (pon (apvts, I::hgRectifier) ? "Mais firme e agressivo" : juce::String::fromUTF8 ("Mais sag e compressão"),
-                        juce::Rectangle<float> (inner.getRight() - 22 - 130, inner.getY() + 140, 130, 16), juce::Justification::centred);
+            g.drawText (juce::String::fromUTF8 ("PERFIL CAPTURADO DE AMP REAL"), inner.withTrimmedTop (inner.getHeight() - 30.0f), juce::Justification::centred);
         }
         else if (m == 1)
         {
@@ -477,12 +464,11 @@ public:
         auto card = juce::Rectangle<float> (24, 438, 1152, 170);
         drawPanel (g, card);
         g.setColour (col::text); g.setFont (Fonts::label (16.0f, true, 0.1f));
-        const juce::StringArray chName { "CLEAN", "VINTAGE", "MODERN" };
-        const juce::String ttl = m == 0 ? juce::String::fromUTF8 ("CIRCUITO MODELADO · CANAL ") + chName[ch] : (m == 1 ? juce::String (juce::String::fromUTF8 ("CIRCUITO MODELADO · CLEAN AMERICANO")) : juce::String::fromUTF8 ("CIRCUITO MODELADO · CRUNCH BRITÂNICO"));
+        const juce::String ttl = m == 0 ? juce::String::fromUTF8 ("CIRCUITO MODELADO · HIGH GAIN (AJUSTADO POR GRAVAÇÕES)") : (m == 1 ? juce::String (juce::String::fromUTF8 ("CIRCUITO MODELADO · CLEAN AMERICANO")) : juce::String::fromUTF8 ("CIRCUITO MODELADO · CRUNCH BRITÂNICO"));
         g.drawText (ttl, 42, 452, 700, 20, juce::Justification::centredLeft);
         g.setColour (col::muted); g.setFont (Fonts::body (12.0f));
-        g.drawText (juce::String::fromUTF8 ("Oversampling 8x · tone stack do circuito"), 760, 452, 400, 20, juce::Justification::centredRight);
-        const auto nodes = circuit (m, ch);
+        g.drawText (m == 0 ? juce::String::fromUTF8 ("Oversampling 8x · ajustado em 23 capturas") : juce::String::fromUTF8 ("Oversampling 8x · tone stack do circuito"), 760, 452, 400, 20, juce::Justification::centredRight);
+        const auto nodes = circuit (m);
         const float nw = 114.0f, gap = 22.0f;
         float x = 42.0f;
         for (size_t i = 0; i < nodes.size(); ++i)
@@ -499,7 +485,7 @@ public:
             x += nw + gap;
         }
         g.setColour (col::muted); g.setFont (Fonts::body (12.0f));
-        g.drawFittedText (description (m, ch), 42, 546, 1116, 40, juce::Justification::topLeft, 2);
+        g.drawFittedText (description (m), 42, 546, 1116, 40, juce::Justification::topLeft, 2);
     }
 
 private:
@@ -517,20 +503,17 @@ private:
         else for (float x = r.getX(); x < r.getRight(); x += (m == 1 ? 4.0f : 6.0f)) g.fillRect (x, r.getY(), m == 1 ? 2.0f : 3.0f, r.getHeight());
     }
 
-    static std::vector<std::pair<juce::String, juce::String>> circuit (int m, int ch)
+    static std::vector<std::pair<juce::String, juce::String>> circuit (int m)
     {
         auto s = [] (const juce::String& t) { return t; };
-        if (m == 0 && ch == 0) return { { "V1A", s (juce::String::fromUTF8 ("pré")) }, { "GAIN", "pot" }, { "V1B", "ganho" }, { "TONE STACK", s (juce::String::fromUTF8 ("grave/méd/agudo")) }, { "POWER", "push-pull + sag" }, { "TRAFO", s (juce::String::fromUTF8 ("saída")) } };
-        if (m == 0) return { { "V1A", s (juce::String::fromUTF8 ("pré")) }, { "GAIN", "pot" }, { "V1B", "frio, apertado" }, { "V2A", s (juce::String::fromUTF8 ("saturação")) }, { "V2B", "driver" }, { "TONE STACK", s (juce::String::fromUTF8 ("grave/méd/agudo")) }, { "POWER", "push-pull + sag" }, { "TRAFO", s (juce::String::fromUTF8 ("saída")) } };
+        if (m == 0) return { { "TIGHT", "filtro de entrada" }, { "V1A", s (juce::String::fromUTF8 ("pré")) }, { "GAIN", "pot" }, { "V1B", "frio" }, { "V2A", s (juce::String::fromUTF8 ("saturação")) }, { "V2B", "driver" }, { "TONE STACK", "EQ ajustado" }, { "POWER", "presence + sag" } };
         if (m == 1) return { { "V1A", s (juce::String::fromUTF8 ("pré")) }, { "TONE STACK", "americano" }, { "VOLUME", "+ bright" }, { "V2A", "ganho" }, { "INVERSOR", "de fase" }, { "POWER", s (juce::String::fromUTF8 ("4 válvulas")) }, { "RETIF.", s (juce::String::fromUTF8 ("estado sólido")) }, { "TRAFO", s (juce::String::fromUTF8 ("saída")) } };
         return { { "INPUT", "high / low" }, { "V1A", "catodo parcial" }, { "GAIN", "+ bright" }, { "V1B", "ganho" }, { "V2A", "frio" }, { "TONE STACK", s (juce::String::fromUTF8 ("britânico")) }, { "POWER", "presence" }, { "TRAFO", s (juce::String::fromUTF8 ("saída")) } };
     }
 
-    static juce::String description (int m, int ch)
+    static juce::String description (int m)
     {
-        if (m == 0 && ch == 0) return juce::String::fromUTF8 ("Canal limpo com dois estágios e tone stack aberto: headroom para limpos encorpados ou um leve crunch com o Gain alto.");
-        if (m == 0) return (ch == 2 ? juce::String::fromUTF8 ("Quatro estágios de válvula em cascata com interestágios apertados (graves firmes em ganho alto). Médios escavados e presença realçada no canal Modern. O retificador valvulado faz a fonte ceder nos ataques fortes.")
-                                                           : juce::String::fromUTF8 ("Quatro estágios em cascata com um pouco menos de ganho e médios mais presentes que no Modern: rock pesado com mais definição de notas. O retificador valvulado faz a fonte ceder nos ataques fortes."));
+        if (m == 0) return juce::String::fromUTF8 ("Quatro estágios de válvula em cascata, com ganho, timbre, presença, master e compressão ajustados automaticamente para reproduzir gravações reais do amp em 23 posições de knob. Use com a caixa \"Captura HG\" para o timbre completo da captura.");
         if (m == 1) return juce::String::fromUTF8 ("Tone stack logo depois do primeiro estágio, com o grave e o agudo bem abertos. Volume com capacitor de brilho e power amp com muito headroom: fica limpo até o volume alto e só então começa a quebrar.");
         return juce::String::fromUTF8 ("Primeiro estágio com catodo parcialmente desacoplado (grave enxuto), capacitor de brilho no Preamp Gain e um estágio polarizado frio que gera o crunch. O tone stack britânico, depois do pré, empurra os médios para frente.");
     }
@@ -553,10 +536,10 @@ private:
         std::unique_ptr<APVTS::ButtonAttachment> attachment;
     };
 
-    std::unique_ptr<Segmented> tabs, hgChannel, hgRect, crInput;
+    std::unique_ptr<Segmented> tabs, crInput;
     OnButton ampOn;
     std::unique_ptr<BatSwitch> bright;
     KnobList knobs[3];
-    int lastModel = -1, lastChannel = -1;
+    int lastModel = -1;
 };
 }

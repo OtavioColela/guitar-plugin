@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(GuitarPlugin VERSION 0.3.0)
+project(GuitarPlugin VERSION 0.4.0)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -90,3 +90,9 @@ juce_add_console_app(Snapshot PRODUCT_NAME "Snapshot")
 target_sources(Snapshot PRIVATE Tests/Snapshot.cpp ${ENGINE_SOURCES} ${UI_SOURCES})
 target_compile_definitions(Snapshot PRIVATE ${COMMON_DEFS} GUITAR_NO_ENTRY=1)
 target_link_libraries(Snapshot PRIVATE juce::juce_audio_utils juce::juce_dsp GuitarPluginData juce::juce_recommended_config_flags)
+
+# ---------- Ajuste do modelo High Gain por gravações (ferramenta de desenvolvimento) ----------
+juce_add_console_app(HgFit PRODUCT_NAME "HgFit")
+target_sources(HgFit PRIVATE Tests/HgFit.cpp)
+target_compile_definitions(HgFit PRIVATE ${COMMON_DEFS})
+target_link_libraries(HgFit PRIVATE juce::juce_audio_formats juce::juce_dsp juce::juce_recommended_config_flags)

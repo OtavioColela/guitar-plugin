@@ -268,24 +268,18 @@ static void testAmps()
         check (d > 3.0, "Clean: Bright switch realca agudos com volume baixo (+" + juce::String (d, 1) + " dB)");
     }
     {
-        // Ganho de cada canal: quanto a saída sobe com +12 dB na entrada (menos = mais saturado)
-        auto chDyn = [&] (int ch)
+        // High Gain (modelo ajustado): Gain alto comprime mais; Presence e Master atuam
+        auto hgDyn = [&] (float gain)
         {
-            auto s = amp (0, [=] (GuitarAudioProcessor& p) { setParam (p, I::hgChannel, (float) ch); });
+            auto s = amp (0, [=] (GuitarAudioProcessor& p) { setParam (p, I::hgGain, gain); });
             return A::rmsDb (render (sineAt (sr, 1.0, f, 0.04f), sr, s), 0, 24000, 9600) - A::rmsDb (render (sineAt (sr, 1.0, f, 0.01f), sr, s), 0, 24000, 9600);
         };
-        const double c = chDyn (0), v = chDyn (1), md = chDyn (2);
-        check (c > v && v > md, "High Gain: canais Clean > Vintage > Modern em dinamica (+" + juce::String (c, 1) + " / +" + juce::String (v, 1) + " / +" + juce::String (md, 1) + " dB para +12 dB)");
-        // Retificador: com o power amp puxado (Master alto), o valvulado "cede" (sag) e comprime mais;
-        // com o power amp folgado (Master baixo) os dois soam iguais.
-        auto level = [&] (float rect, float master)
-        {
-            auto s = amp (0, [=] (GuitarAudioProcessor& p) { setParam (p, I::hgRectifier, rect); setParam (p, I::hgMaster, master); });
-            return A::rmsDb (render (sineAt (sr, 1.0, f, 0.2f), sr, s), 0, 24000, 9600);
-        };
-        const double loud = level (1, 10) - level (0, 10), quiet = level (1, 2) - level (0, 2);
-        check (loud > 1.0 && std::abs (quiet) < 0.5, "Retificador valvulado: sag de " + juce::String (loud, 1) + " dB com o Master alto, "
-               + juce::String (quiet, 2) + " dB com o Master baixo");
+        const double gLow = hgDyn (1), gHigh = hgDyn (9);
+        check (gLow > gHigh + 2.0, "High Gain: Gain alto comprime mais (+" + juce::String (gLow, 1) + " dB com Gain 1, +" + juce::String (gHigh, 1) + " dB com Gain 9, para +12 dB)");
+        auto hgMeas = [&] (const char* id, float v) { auto o = render (nz, sr, amp (0, [=] (GuitarAudioProcessor& p) { setParam (p, id, v); })); return std::pair { A::bandDb (o, 0, sr, 2000, 6000, 4800), A::rmsDb (o, 0, 4800, 40000) }; };
+        const double pres = hgMeas (I::hgPresence, 10).first - hgMeas (I::hgPresence, 0).first;
+        const double mst = hgMeas (I::hgMaster, 8).second - hgMeas (I::hgMaster, 3).second;
+        check (pres > 3.0 && mst > 2.0, "High Gain: Presence (+" + juce::String (pres, 1) + " dB nos agudos) e Master (+" + juce::String (mst, 1) + " dB) atuam");
         auto inp = [&] (float lowIn) { auto o = render (sineAt (sr, 1.0, f, 0.1f), sr, amp (2, [=] (GuitarAudioProcessor& p) { setParam (p, I::crInput, lowIn); })); return A::thdPercent (o.getReadPointer (0, 24000), n, sr, f); };
         check (inp (1) < inp (0), "Crunch: entrada Low satura menos que a High");
     }
@@ -342,6 +336,26 @@ static void testCab()
         for (double f = 100; f <= 7000; f *= 1.15)
             worst = juce::jmax (worst, std::abs (irSpectrumDb (s, f) - gdsp::CabIRGenerator::magnitudeDb (f, s) - ref1k));
         check (worst < 1.5, "IR segue a curva do modelo entre 100 Hz e 7 kHz (erro max " + juce::String (worst, 2) + " dB)");
+    }
+    {
+        // Caixa capturada das gravações do High Gain: IR válida, fase mínima e fiel à curva medida
+        int ok = 0;
+        double worst = 0;
+        for (int mic = 0; mic < 3; ++mic)
+        {
+            gdsp::CabSettings s { gdsp::CabIRGenerator::capturedCabIndex, 0, mic, 0.3f, 3.0f };
+            auto ir = gdsp::CabIRGenerator::generate (sr, s);
+            double e = 0, e5 = 0;
+            for (size_t k = 0; k < ir.size(); ++k) { e += ir[k] * ir[k]; if (k < (size_t) (0.010 * sr)) e5 += ir[k] * ir[k]; }
+            ok += (std::all_of (ir.begin(), ir.end(), [] (float v) { return std::isfinite (v); }) && e5 / e > 0.9) ? 1 : 0;
+            if (mic == 0)
+            {
+                const double ref = irSpectrumDb (s, 1000) - gdsp::CabIRGenerator::magnitudeDb (1000, s);
+                for (double f = 100; f <= 7000; f *= 1.15)
+                    worst = juce::jmax (worst, std::abs (irSpectrumDb (s, f) - gdsp::CabIRGenerator::magnitudeDb (f, s) - ref));
+            }
+        }
+        check (ok == 3 && worst < 1.5, "Caixa capturada (HG): IR valida e de fase minima com os 3 mics, segue a curva medida (erro max " + juce::String (worst, 2) + " dB)");
     }
     {
         auto hf = [&] (float pos) { gdsp::CabSettings s { 0, 2, 0, pos, 3.0f }; return irSpectrumDb (s, 4500) - irSpectrumDb (s, 800); };
