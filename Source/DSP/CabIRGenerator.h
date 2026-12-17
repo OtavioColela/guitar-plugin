@@ -4,7 +4,6 @@
 #include <cmath>
 #include <array>
 #include <algorithm>
-#include "CapturedCab.h"
 
 namespace gdsp
 {
@@ -36,9 +35,9 @@ public:
     // Magnitude (dB) do conjunto, em uma frequência. Usado na geração e nos testes.
     static double magnitudeDb (double f, const CabSettings& s)
     {
-        if (s.cab == capturedCabIndex) return capturedDb (f, s);
         const auto& sp = speakers()[(size_t) clampIdx (s.speaker, 5)];
         const auto& cb = cabs()[(size_t) clampIdx (s.cab, 4)];
+        const auto& mc = mics()[(size_t) clampIdx (s.mic, 3)];
 
         double db = 0.0;
         db += hp2Db (f, sp.resHz, sp.resQ);
@@ -48,24 +47,20 @@ public:
         db += hp2Db (f, cb.hpHz, cb.hpQ);
         for (auto& b : cb.bands) db += bellDb (f, b);
 
-        db += micDb (f, s.mic, s.distanceCm);
+        db += hp2Db (f, mc.hpHz, 0.707);
+        db += lpButterDb (f, mc.lpHz, 2);
+        if (mc.lp1Hz > 0) db += lp1Db (f, mc.lp1Hz);
+        for (auto& b : mc.bands) db += bellDb (f, b);
 
-        return db + positionDb (f, s.position);
-    }
+        // Distância: efeito de proximidade (graves sobem com o mic encostado).
+        const double closeness = std::clamp (1.0 - std::log ((double) s.distanceCm) / std::log (60.0), 0.0, 1.0);
+        db += lowShelfDb (f, mc.proxHz, mc.proxDb * std::pow (closeness, 1.5));
 
-    // Caixa capturada (índice 4): resposta medida da gravação real (caixa + falante + mic dela).
-    // Microfone, posição e distância entram como diferenças em relação ao que foi usado na captura
-    // (dinâmico cardioide, posição 0,3, 3 cm); o seletor de falante não se aplica.
-    static constexpr int capturedCabIndex = 4;
-    static double capturedDb (double f, const CabSettings& s)
-    {
-        const auto& t = captured::magnitudeDb;
-        const double x = std::log2 (std::clamp (f, captured::f0, captured::f0 * std::pow (2.0, (t.size() - 1) / captured::pointsPerOctave)) / captured::f0) * captured::pointsPerOctave;
-        const size_t i = std::min ((size_t) x, t.size() - 2);
-        const double fr = x - (double) i;
-        double db = t[i] + (t[i + 1] - t[i]) * fr;
-        db += micDb (f, s.mic, s.distanceCm) - micDb (f, 0, 3.0f);
-        db += positionDb (f, s.position) - positionDb (f, 0.3f);
+        // Posição no cone: borda = menos agudos, menos presença, mais corpo.
+        const double p = std::clamp ((double) s.position, 0.0, 1.0);
+        db += lp1Db (f, 14000.0 * std::pow (0.22, p));
+        db += bellDb (f, { 3000.0, -5.0 * p, 1.0 });
+        db += bellDb (f, { 350.0, 2.0 * p, 1.0 });
         return db;
     }
 
@@ -117,25 +112,6 @@ public:
             for (int n = delay; n < L; ++n) ir[(size_t) n] += g * direct[(size_t) (n - delay)];
         }
         return ir;
-    }
-
-    static double micDb (double f, int mic, float distanceCm)
-    {
-        const auto& mc = mics()[(size_t) clampIdx (mic, 3)];
-        double db = hp2Db (f, mc.hpHz, 0.707);
-        db += lpButterDb (f, mc.lpHz, 2);
-        if (mc.lp1Hz > 0) db += lp1Db (f, mc.lp1Hz);
-        for (auto& b : mc.bands) db += bellDb (f, b);
-        // Distância: efeito de proximidade (graves sobem com o mic encostado).
-        const double closeness = std::clamp (1.0 - std::log ((double) distanceCm) / std::log (60.0), 0.0, 1.0);
-        return db + lowShelfDb (f, mc.proxHz, mc.proxDb * std::pow (closeness, 1.5));
-    }
-
-    // Posição no cone: borda = menos agudos, menos presença, mais corpo.
-    static double positionDb (double f, float position)
-    {
-        const double p = std::clamp ((double) position, 0.0, 1.0);
-        return lp1Db (f, 14000.0 * std::pow (0.22, p)) + bellDb (f, { 3000.0, -5.0 * p, 1.0 }) + bellDb (f, { 350.0, 2.0 * p, 1.0 });
     }
 
     static int irLength (double sampleRate)

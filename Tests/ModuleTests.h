@@ -216,7 +216,10 @@ static void testAmps()
     }
 
     auto amp = [] (int model, std::function<void (GuitarAudioProcessor&)> extra = {})
-    { return [=] (GuitarAudioProcessor& p) { setParam (p, I::ampOn, 1); setParam (p, I::ampModel, (float) model); if (extra) extra (p); }; };
+    { return [=] (GuitarAudioProcessor& p) { setParam (p, I::ampOn, 1); setParam (p, I::ampModel, (float) model);
+                                             // o High Gain traz o timbre medido das gravações (agudos de caixa real): mede-se com a caixa padrão
+                                             if (model == 0) setParam (p, I::cabOn, 1);
+                                             if (extra) extra (p); }; };
 
     // 2) Headroom e saturação distintos com o mesmo sinal
     const double f = A::binFreq (220, sr, n);
@@ -336,26 +339,6 @@ static void testCab()
         for (double f = 100; f <= 7000; f *= 1.15)
             worst = juce::jmax (worst, std::abs (irSpectrumDb (s, f) - gdsp::CabIRGenerator::magnitudeDb (f, s) - ref1k));
         check (worst < 1.5, "IR segue a curva do modelo entre 100 Hz e 7 kHz (erro max " + juce::String (worst, 2) + " dB)");
-    }
-    {
-        // Caixa capturada das gravações do High Gain: IR válida, fase mínima e fiel à curva medida
-        int ok = 0;
-        double worst = 0;
-        for (int mic = 0; mic < 3; ++mic)
-        {
-            gdsp::CabSettings s { gdsp::CabIRGenerator::capturedCabIndex, 0, mic, 0.3f, 3.0f };
-            auto ir = gdsp::CabIRGenerator::generate (sr, s);
-            double e = 0, e5 = 0;
-            for (size_t k = 0; k < ir.size(); ++k) { e += ir[k] * ir[k]; if (k < (size_t) (0.010 * sr)) e5 += ir[k] * ir[k]; }
-            ok += (std::all_of (ir.begin(), ir.end(), [] (float v) { return std::isfinite (v); }) && e5 / e > 0.9) ? 1 : 0;
-            if (mic == 0)
-            {
-                const double ref = irSpectrumDb (s, 1000) - gdsp::CabIRGenerator::magnitudeDb (1000, s);
-                for (double f = 100; f <= 7000; f *= 1.15)
-                    worst = juce::jmax (worst, std::abs (irSpectrumDb (s, f) - gdsp::CabIRGenerator::magnitudeDb (f, s) - ref));
-            }
-        }
-        check (ok == 3 && worst < 1.5, "Caixa capturada (HG): IR valida e de fase minima com os 3 mics, segue a curva medida (erro max " + juce::String (worst, 2) + " dB)");
     }
     {
         auto hf = [&] (float pos) { gdsp::CabSettings s { 0, 2, 0, pos, 3.0f }; return irSpectrumDb (s, 4500) - irSpectrumDb (s, 800); };

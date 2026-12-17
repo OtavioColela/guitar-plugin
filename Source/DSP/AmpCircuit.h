@@ -79,6 +79,10 @@ struct AmpCircuit
         // EQ paramétrico no lugar do tone stack passivo (usado pelo modelo ajustado por gravações)
         bool parametricEq = false;
         double inputHpHz = 0.0;   // passa-altas antes do 1º estágio ("tight"); 0 = desligado
+        // EQ fixo de saída (timbre medido do amp real, depois do transformador)
+        struct PostBand { Svf::Type type = Svf::Type::Bell; double hz = 1000.0, q = 0.7; float db = 0.0f; };
+        std::array<PostBand, 12> post {};
+        int numPost = 0;
     };
 
     // Valores contínuos, atualizados com suavização (knobs).
@@ -106,6 +110,8 @@ struct AmpCircuit
         otHp.setup (Svf::Type::HighPass, fs, st.outputHpHz, 0.75);
         otLp.setup (Svf::Type::LowPass, fs, st.outputLpHz, 0.75);
         makeup = juce::Decibels::decibelsToGain (st.makeupDb);
+        for (int i = 0; i < st.numPost; ++i)
+            postEq[(size_t) i].setup (st.post[(size_t) i].type, fs, juce::jmin (st.post[(size_t) i].hz, fs * 0.45), st.post[(size_t) i].q, st.post[(size_t) i].db);
         if (st.inputHpHz > 0.0) inputHp.setup (Svf::Type::HighPass, fs, st.inputHpHz, 0.707);
         envAtt = (float) (1.0 - std::exp (-1.0 / (0.015 * fs)));
         envRel = (float) (1.0 - std::exp (-1.0 / (0.250 * fs)));
@@ -116,7 +122,7 @@ struct AmpCircuit
     {
         for (auto& s : stages) s.reset();
         toneStack.reset(); inputShelf.reset(); inputHp.reset(); eqBass.reset(); eqMid.reset(); eqTreble.reset(); bright.reset(); voicing.reset(); tilt.reset();
-        presence.reset(); resonance.reset(); otHp.reset(); otLp.reset();
+        presence.reset(); resonance.reset(); otHp.reset(); otLp.reset(); for (auto& f : postEq) f.reset();
         env = 0.0f;
     }
 
@@ -162,7 +168,9 @@ struct AmpCircuit
         const float a = std::abs (y);
         env += (a - env) * (a > env ? envAtt : envRel);
 
-        return otLp.process (otHp.process (y)) * makeup;
+        y = otLp.process (otHp.process (y));
+        for (int i = 0; i < st.numPost; ++i) y = postEq[(size_t) i].process (y);
+        return y * makeup;
     }
 
     inline float tone (float x) noexcept
@@ -178,6 +186,7 @@ struct AmpCircuit
     ToneStack toneStack;
     float toneStackMakeup = 1.0f, makeup = 1.0f;
     Svf inputShelf, bright, voicing, tilt, presence, resonance, otHp, otLp, inputHp, eqBass, eqMid, eqTreble;
+    std::array<Svf, 12> postEq;
     float env = 0.0f, envAtt = 0.001f, envRel = 0.0001f;
 };
 }

@@ -5,6 +5,7 @@
 #include "../DSP/Oversampler.h"
 #include "../DSP/HighGainModel.h"
 #include "../DSP/HighGainFit.h"
+#include "../DSP/HighGainVoice.h"
 
 // Seção de amplificador: três modelos com circuitos próprios. Só um toca por vez; a troca de
 // modelo faz crossfade de 40 ms entre os dois circuitos, sem clique.
@@ -106,6 +107,8 @@ private:
         if (m == HighGain)   // modelo ajustado por gravações de um amp real (ver HighGainModel.h)
         {
             s = gdsp::hg::structure (gdsp::hg::fitted);
+            s.numPost = (int) juce::jmin (gdsp::hg::voice.size(), s.post.size());
+            for (int i = 0; i < s.numPost; ++i) s.post[(size_t) i] = gdsp::hg::voice[(size_t) i];
         }
         else if (m == Clean)   // três estágios: pré, tone stack, volume, segundo estágio, inversor de fase
         {

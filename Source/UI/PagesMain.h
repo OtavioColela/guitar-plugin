@@ -204,7 +204,7 @@ private:
         void update()
         {
             auto t = [this] (const char* pid) { auto* p = apvts.getParameter (pid); return formatValue (*p, p->convertFrom0to1 (p->getValue())); };
-            const juce::StringArray rv { "Room", "Hall", "Plate", "Chamber", "Spring" }, cabs { "4x12 fechada", "2x12 fechada", "2x12 aberta", "1x12 aberta", "Captura HG" };
+            const juce::StringArray rv { "Room", "Hall", "Plate", "Chamber", "Spring" }, cabs { "4x12 fechada", "2x12 fechada", "2x12 aberta", "1x12 aberta" };
             const juce::String n (name);
             if (n == "OVERDRIVE") { detail = "Drive " + juce::String (pv (apvts, I::odDrive), 1) + juce::String::fromUTF8 (" · Tone ") + juce::String (pv (apvts, I::odTone), 1); amount = pv (apvts, I::odDrive) / 10.0f; }
             else if (n == "DISTORTION") { detail = "Gain " + juce::String (pv (apvts, I::distGain), 1) + juce::String::fromUTF8 (" · Blend ") + t (I::distBlend); amount = pv (apvts, I::distGain) / 10.0f; }
@@ -513,7 +513,7 @@ private:
 
     static juce::String description (int m)
     {
-        if (m == 0) return juce::String::fromUTF8 ("Quatro estágios de válvula em cascata, com ganho, timbre, presença, master e compressão ajustados automaticamente para reproduzir gravações reais do amp em 23 posições de knob. Use com a caixa \"Captura HG\" para o timbre completo da captura.");
+        if (m == 0) return juce::String::fromUTF8 ("Quatro estágios de válvula em cascata, com ganho, timbre, presença, master e compressão ajustados automaticamente para reproduzir gravações reais do amp em 23 posições de knob. O timbre das gravações já está no amp: com a caixa padrão (4x12 fechada, Vintage 30W, dinâmico) ele soa como a captura.");
         if (m == 1) return juce::String::fromUTF8 ("Tone stack logo depois do primeiro estágio, com o grave e o agudo bem abertos. Volume com capacitor de brilho e power amp com muito headroom: fica limpo até o volume alto e só então começa a quebrar.");
         return juce::String::fromUTF8 ("Primeiro estágio com catodo parcialmente desacoplado (grave enxuto), capacitor de brilho no Preamp Gain e um estágio polarizado frio que gera o crunch. O tone stack britânico, depois do pré, empurra os médios para frente.");
     }

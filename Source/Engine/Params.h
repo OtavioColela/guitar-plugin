@@ -119,7 +119,7 @@ namespace ParamChoices
     inline const juce::StringArray odClip { "Symmetric", "Asymmetric" };
     inline const juce::StringArray ampModel { "High Gain", "Clean", "Crunch" };
     inline const juce::StringArray crInput { "High", "Low" };
-    inline const juce::StringArray cabType { "4x12 Closed", "2x12 Closed", "2x12 Open", "1x12 Open", "Captured 4x12 HG" };
+    inline const juce::StringArray cabType { "4x12 Closed", "2x12 Closed", "2x12 Open", "1x12 Open" };
     inline const juce::StringArray cabSpeaker { "British 25W", "British 75W", "Vintage 30W", "American Alnico", "American Ceramic" };
     inline const juce::StringArray cabMic { "Dynamic (cardioid)", "Large Dynamic", "Ribbon (figure-8)" };
     inline const juce::StringArray dlDivision { "1/1", "1/2", "1/2 dotted", "1/2 triplet", "1/4", "1/4 dotted", "1/4 triplet",

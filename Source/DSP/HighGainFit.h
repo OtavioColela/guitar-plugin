@@ -31,6 +31,6 @@ inline const std::array<float, NumParams> fitted {
     0.877585f /* powerDrive */,
     0.138968f /* sag */,
     75.34f /* tightHz */,
-    -12.7965f /* makeupDb */
+    -17.1f /* makeupDb */
 };
 }
